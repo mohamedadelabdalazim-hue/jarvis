@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دليل تشغيل جارفيز</title>
+<style>
+  body { font: 17px/1.9 system-ui, "Segoe UI", Tahoma, sans-serif; max-width: 720px; margin: 0 auto; padding: 20px; color: #172033; background: #fff; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.2rem; margin-top: 32px; border-bottom: 1px solid #d8deea; padding-bottom: 4px; }
+  code { direction: ltr; unicode-bidi: isolate; background: #eef2f9; padding: 1px 6px; border-radius: 6px; }
+  .warn { background: #fff6df; border: 1px solid #f0d48a; border-radius: 10px; padding: 10px 14px; }
+  li { margin-bottom: 6px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>دليل تشغيل جارفيز</h1>
+<p>أسماء الأزرار في المواقع التانية ممكن تتغير شوية مع الوقت.</p>
+
+<h2>1. ارفع التطبيق على النت (مجاني)</h2>
+<ol>
+  <li>من الكمبيوتر افتح <a href="https://app.netlify.com/drop">app.netlify.com/drop</a>.</li>
+  <li>اسحب ملف <code>jarvis.zip</code> زي ما هو وارميه في الصفحة.</li>
+  <li><b>خلال ساعة</b> دوس Claim واعمل حساب مجاني، وإلا الموقع هيتمسح.</li>
+  <li>انسخ العنوان اللي هيطلع، شكله <code>https://اسم-ما.netlify.app</code>. ده تطبيقك على الويندوز والأندرويد.</li>
+  <li>لو الموقع طلب كلمة سر على الموبايل، افتح إعدادات المشروع في Netlify ← Project visibility وخليه Public. مفاتيحك مش جوه الموقع، بتتحفظ على جهازك إنت بس.</li>
+</ol>
+
+<h2>2. مفتاح الذكاء الاصطناعي (دقيقتين)</h2>
+<ol>
+  <li><b>Groq:</b> من <a href="https://console.groq.com/keys">console.groq.com/keys</a> اعمل مفتاح.</li>
+  <li><b>Gemini (احتياطي):</b> من <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> اعمل مفتاح.</li>
+  <li>في جارفيز: الإعدادات ← الصق المفتاح ← «اختبار» ← لازم يظهر «شغال ✓».</li>
+</ol>
+<p class="warn">في خطة Gemini المجانية جوجل ممكن تستخدم الكلام اللي بيتبعت (ومنه محتوى الإيميلات) لتحسين منتجاتها. لو ده يضايقك اقفل Gemini وسيب Groq، أو اقفل زرار Gmail. ومتحطش بيانات بنكية أو كلمات سر.</p>
+<p>بعد الخطوة دي تقدر تكلم جارفيز فورًا. الخطوة الجاية للإيميل والمواعيد والسوشيال.</p>
+
+<h2>3. ربط جوجل (مرة واحدة، حوالي 10 دقايق)</h2>
+<ol>
+  <li>افتح <a href="https://console.cloud.google.com/">console.cloud.google.com</a> واعمل مشروع جديد (مجاني).</li>
+  <li>من APIs &amp; Services ← Library فعّل: <code>Gmail API</code> و <code>Google Calendar API</code> و <code>YouTube Data API v3</code>.</li>
+  <li>من Google Auth Platform ← Branding اكتب اسم التطبيق وإيميلك.</li>
+  <li>من Audience اختار <code>External</code>، وسيبه <code>Testing</code>، وضيف إيميلك في Test users.</li>
+  <li>من Clients ← Create client ← النوع <code>Web application</code>.</li>
+  <li>في <code>Authorized JavaScript origins</code> الصق عنوان موقعك من خطوة 1 من غير <code>/</code> في الآخر.</li>
+  <li>انسخ الـ <code>Client ID</code> والصقه في إعدادات جارفيز، وبعدين دوس «ربط جوجل».</li>
+  <li>هيطلع تحذير إن التطبيق غير موثّق: ده تطبيقك إنت، دوس Continue وعلّم على كل الصلاحيات.</li>
+</ol>
+<p>جلسة جوجل بتقعد حوالي ساعة، ولما تخلص دوس «ربط جوجل» تاني. وموافقة وضع Testing بتنتهي كل 7 أيام فهيطلب منك توافق من جديد.</p>
+
+<h2>4. الأندرويد</h2>
+<ol>
+  <li>افتح نفس العنوان في Chrome، ومن القايمة ⋮ اختار «إضافة إلى الشاشة الرئيسية».</li>
+  <li>حط المفاتيح والـ Client ID مرة كمان (كل جهاز بيحفظ لوحده).</li>
+  <li>دوس «ابدأ الاستماع» واسمح بالمايك.</li>
+</ol>
+<p class="warn">على أندرويد ممكن تسمع صوت «تيت» كل ما السمع يبدأ من جديد، ولازم التطبيق يفضل ظاهر على الشاشة. مش هيسمعك والموبايل مقفول.</p>
+
+<h2>5. الويندوز</h2>
+<ol>
+  <li>استخدم Chrome.</li>
+  <li>لو بيكتب ومش بينطق عربي: الإعدادات ← الوقت واللغة ← الكلام ← إضافة أصوات ← العربية، وبعدين اقفل المتصفح وافتحه.</li>
+</ol>
+
+<h2>6. السوشيال ميديا</h2>
+<p>فعّل «إشعارات الإيميل» في فيسبوك وإنستجرام وX ولينكدإن وتيك توك على نفس إيميل جوجل، وافتح زرار كل واحد. جارفيز بيقرا الإشعارات دي بس: مش بيدخل على الحساب نفسه، ومش بيشوف رسايلك الخاصة، ومش بينشر.</p>
+<p>يوتيوب مختلف: بيقرا أرقام قناتك مباشرة ويقارنها بآخر مرة سألت.</p>
+
+<h2>جرّب تقول</h2>
+<ul>
+  <li>«جارفيز، عندي إيه النهارده؟»</li>
+  <li>«جارفيز، فيه إيميلات جديدة؟»</li>
+  <li>«جارفيز، ضيف ميعاد دكتور يوم الأحد الساعة 5 العصر»</li>
+  <li>«جارفيز، إيه آخر التطورات في فيسبوك؟»</li>
+</ul>
+<p>أي إرسال إيميل أو إضافة أو تعديل أو مسح موعد مش بيتنفذ غير لما تدوس «نفّذ» بنفسك.</p>
+</body>
+</html>
