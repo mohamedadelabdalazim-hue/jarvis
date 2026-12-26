@@ -16,14 +16,16 @@
 <h1>دليل تشغيل جارفيز</h1>
 <p>أسماء الأزرار في المواقع التانية ممكن تتغير شوية مع الوقت.</p>
 
-<h2>1. ارفع التطبيق على النت (مجاني)</h2>
+<h2>1. ارفع التطبيق على GitHub Pages (مجاني)</h2>
 <ol>
-  <li>من الكمبيوتر افتح <a href="https://app.netlify.com/drop">app.netlify.com/drop</a>.</li>
-  <li>اسحب ملف <code>jarvis.zip</code> زي ما هو وارميه في الصفحة.</li>
-  <li><b>خلال ساعة</b> دوس Claim واعمل حساب مجاني، وإلا الموقع هيتمسح.</li>
-  <li>انسخ العنوان اللي هيطلع، شكله <code>https://اسم-ما.netlify.app</code>. ده تطبيقك على الويندوز والأندرويد.</li>
-  <li>لو الموقع طلب كلمة سر على الموبايل، افتح إعدادات المشروع في Netlify ← Project visibility وخليه Public. مفاتيحك مش جوه الموقع، بتتحفظ على جهازك إنت بس.</li>
+  <li>فك ضغط <code>jarvis.zip</code> (كليك يمين ← Extract All).</li>
+  <li>اعمل حساب مجاني على <a href="https://github.com/signup">github.com</a>.</li>
+  <li>من <a href="https://github.com/new">github.com/new</a>: اسم المستودع <code>jarvis</code>، النوع <code>Public</code>، ثم Create repository.</li>
+  <li>دوس على <code>uploading an existing file</code>، واسحب <b>الملفات التسعة نفسها</b> (مش الفولدر ومش الـ zip)، ثم Commit changes.</li>
+  <li>من Settings ← Pages ← Source اختار <code>Deploy from a branch</code>، والفرع <code>main</code> والفولدر <code>/ (root)</code>، ثم Save.</li>
+  <li>استنى دقيقة أو اتنين، وافتح <code>https://USERNAME.github.io/jarvis/</code> (حط اسم حسابك مكان USERNAME). ده تطبيقك على الويندوز والأندرويد.</li>
 </ol>
+<p>مفاتيحك مش جوه الملفات، بتتحفظ على جهازك إنت بس. لو عندك VPN متعود تشغله، جرّب من غيره كمان عشان تتأكد إن الموقع بيفتح.</p>
 
 <h2>2. مفتاح الذكاء الاصطناعي (دقيقتين)</h2>
 <ol>
@@ -41,7 +43,7 @@
   <li>من Google Auth Platform ← Branding اكتب اسم التطبيق وإيميلك.</li>
   <li>من Audience اختار <code>External</code>، وسيبه <code>Testing</code>، وضيف إيميلك في Test users.</li>
   <li>من Clients ← Create client ← النوع <code>Web application</code>.</li>
-  <li>في <code>Authorized JavaScript origins</code> الصق عنوان موقعك من خطوة 1 من غير <code>/</code> في الآخر.</li>
+  <li>في <code>Authorized JavaScript origins</code> اكتب <code>https://USERNAME.github.io</code> بس، من غير <code>/jarvis</code> ومن غير <code>/</code> في الآخر.</li>
   <li>انسخ الـ <code>Client ID</code> والصقه في إعدادات جارفيز، وبعدين دوس «ربط جوجل».</li>
   <li>هيطلع تحذير إن التطبيق غير موثّق: ده تطبيقك إنت، دوس Continue وعلّم على كل الصلاحيات.</li>
 </ol>
@@ -60,6 +62,14 @@
   <li>استخدم Chrome.</li>
   <li>لو بيكتب ومش بينطق عربي: الإعدادات ← الوقت واللغة ← الكلام ← إضافة أصوات ← العربية، وبعدين اقفل المتصفح وافتحه.</li>
 </ol>
+
+<h2>صوت جارفيز</h2>
+<ol>
+  <li>من الإعدادات ← «صوت جارفيز» اختار الصوت ودوس «جرّب».</li>
+  <li>على الويندوز: متصفح Edge فيه صوت <code>Shakir</code> المصري الرجالي. لو السمع مشتغلش في Edge، ارجع لـ Chrome.</li>
+  <li>على الأندرويد الصوت غالبًا بيتغير من إعدادات الموبايل: ابحث عن «تحويل النص إلى كلام».</li>
+</ol>
+<p>ده صوت رجالي هادي بأسلوب جارفيز، مش صوت الممثل اللي في الأفلام.</p>
 
 <h2>6. السوشيال ميديا</h2>
 <p>فعّل «إشعارات الإيميل» في فيسبوك وإنستجرام وX ولينكدإن وتيك توك على نفس إيميل جوجل، وافتح زرار كل واحد. جارفيز بيقرا الإشعارات دي بس: مش بيدخل على الحساب نفسه، ومش بيشوف رسايلك الخاصة، ومش بينشر.</p>

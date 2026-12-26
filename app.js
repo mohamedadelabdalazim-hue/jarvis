@@ -15,6 +15,10 @@
     userName: saved.userName || '',
     lang: saved.lang || 'ar-EG',
     speak: saved.speak !== false,
+    voiceAr: saved.voiceAr || '',
+    voiceEn: saved.voiceEn || '',
+    rate: Number(saved.rate) || 1,
+    pitch: Number(saved.pitch) || 0.9,
     clientId: saved.clientId || '',
     on: Object.assign({ gmail: true, calendar: true, youtube: false, web: true, facebook: false, instagram: false, x: false, linkedin: false, tiktok: false }, saved.on),
     providers: mergeProviders(saved.providers)
@@ -248,6 +252,9 @@
     $('userName').value = settings.userName;
     $('lang').value = settings.lang;
     $('speak').checked = settings.speak;
+    $('rate').value = settings.rate;
+    $('pitch').value = settings.pitch;
+    fillVoices(settings);
     $('clientId').value = settings.clientId;
     renderProviders();
     if (!$('settings').open) $('settings').showModal();
@@ -257,6 +264,7 @@
     settings.userName = $('userName').value.trim();
     settings.lang = $('lang').value;
     settings.speak = $('speak').checked;
+    Object.assign(settings, voiceFields());
     settings.clientId = $('clientId').value.trim();
     save();
     renderGoogle();
@@ -384,17 +392,53 @@
     resumeListening();
   }
 
-  function speak(text) {
-    if (!settings.speak || !window.speechSynthesis || !text) return;
+  // أصوات الرجالة المعروفة، بالترتيب المفضل
+  const MALE = {
+    ar: [/shakir/i, /hamed/i, /naayf/i, /\b(bassel|taim|fahed|abdullah|rami|omar|jamal|hedi|laith|hamdan|ismael|ali|moaz|saleh|maged|majed|tarik)\b/i],
+    en: [/\bryan\b/i, /uk english male/i, /\bthomas\b/i, /\bgeorge\b/i, /\b(guy|david|mark|daniel)\b/i]
+  };
+  const langOf = v => v.lang.replace('_', '-').toLowerCase();
+  const voicesFor = prefix => window.speechSynthesis ? speechSynthesis.getVoices().filter(v => langOf(v).startsWith(prefix)) : [];
+
+  function autoVoice(prefix) {
+    const list = voicesFor(prefix);
+    for (const re of MALE[prefix]) {
+      const found = list.find(v => re.test(v.name));
+      if (found) return found;
+    }
+    return list.find(v => langOf(v) === (prefix === 'ar' ? 'ar-eg' : 'en-gb')) || list[0];
+  }
+  const pickVoice = (prefix, name) => voicesFor(prefix).find(v => v.name === name) || autoVoice(prefix);
+
+  function fillVoices(chosen) {
+    [['voiceAr', 'ar'], ['voiceEn', 'en']].forEach(([id, prefix]) => {
+      const list = voicesFor(prefix);
+      const auto = autoVoice(prefix);
+      const options = [new Option(auto ? 'تلقائي: ' + auto.name : 'تلقائي (مفيش صوت ظاهر)', '')];
+      list.forEach(v => options.push(new Option(v.name, v.name)));
+      const name = chosen[id];
+      if (name && !list.some(v => v.name === name)) options.push(new Option(name + ' (مش متاح هنا)', name)); // منمسحش اختيارك
+      $(id).replaceChildren(...options);
+      $(id).value = name;
+    });
+    $('voiceHint').textContent = voicesFor('ar').length
+      ? 'صوت Shakir (راجل مصري) بيظهر في متصفح Edge. وبعض الأصوات مبتتأثرش بالسرعة أو الطبقة.'
+      : 'مفيش صوت عربي ظاهر هنا. جرّب متصفح Edge، أو ضيف صوت عربي من إعدادات الجهاز.';
+  }
+
+  const voiceFields = () => ({ voiceAr: $('voiceAr').value, voiceEn: $('voiceEn').value, rate: Number($('rate').value), pitch: Number($('pitch').value) });
+
+  // test: اختيارات لسه متحفظتش (زرار «جرّب»)
+  function speak(text, test) {
+    const cfg = test || settings;
+    if (!(test || settings.speak) || !window.speechSynthesis || !text) return;
     const id = ++speakId;
     speechSynthesis.cancel();
     pauseListening();
     speaking = true;
     const arabic = /[\u0600-\u06FF]/.test(text);
-    const voices = speechSynthesis.getVoices();
-    const voice = voices.find(v => v.lang.replace('_', '-') === (arabic ? 'ar-EG' : 'en-GB')) ||
-      voices.find(v => v.lang.toLowerCase().startsWith(arabic ? 'ar' : 'en'));
-    if (arabic && voices.length && !voice && !voiceWarned) {
+    const voice = arabic ? pickVoice('ar', cfg.voiceAr) : pickVoice('en', cfg.voiceEn);
+    if (arabic && speechSynthesis.getVoices().length && !voice && !voiceWarned) {
       voiceWarned = true;
       note('الجهاز مفيهوش صوت عربي. ضيفه من إعدادات الصوت (الطريقة في الدليل).');
     }
@@ -403,12 +447,14 @@
       const u = new SpeechSynthesisUtterance(part);
       u.lang = voice ? voice.lang : (arabic ? 'ar-EG' : 'en-US');
       if (voice) u.voice = voice;
+      u.rate = cfg.rate;
+      u.pitch = cfg.pitch;
       if (i === parts.length - 1) u.onend = () => doneSpeaking(id);
       u.onerror = () => doneSpeaking(id);
       speechSynthesis.speak(u);
     });
     clearTimeout(watchdog);
-    watchdog = setTimeout(() => doneSpeaking(id), 5000 + text.length * 130); // لو المتصفح مبلغش بالانتهاء
+    watchdog = setTimeout(() => doneSpeaking(id), 5000 + text.length * 130 / cfg.rate); // لو المتصفح مبلغش بالانتهاء
   }
 
   function stopSpeaking() {
@@ -425,6 +471,7 @@
   let restartTimer = null;
   let awaitingUntil = 0;
   let wakeLock = null;
+  let networkErrors = 0;
 
   function handleHeard(transcript) {
     if (busy || speaking) return;
@@ -446,11 +493,14 @@
     r.continuous = !isAndroid; // أندرويد بيكرر النتائج مع الوضع المستمر
     r.interimResults = false;
     r.onresult = e => {
+      networkErrors = 0;
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) handleHeard(e.results[i][0].transcript);
       }
     };
     r.onerror = e => {
+      networkErrors = e.error === 'network' ? networkErrors + 1 : 0;
+      if (networkErrors === 3) note('السمع مش شغال في المتصفح ده دلوقتي. اتأكد من النت، ولو إنت على Edge جرّب Chrome.');
       if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) {
         setListening(false);
         note(e.error === 'audio-capture' ? 'مفيش مايك متوصل.' : 'المايك ممنوع. اسمح بيه من القفل اللي جنب عنوان الموقع.');
@@ -525,6 +575,8 @@
   $('openSettings').addEventListener('click', openSettings);
   $('closeSettings').addEventListener('click', () => $('settings').close());
   $('settings').addEventListener('close', applySettings);
+  $('testAr').addEventListener('click', () => speak('تحت أمرك يا فندم. أنا جارفيز، وكل الأنظمة شغالة.', voiceFields()));
+  $('testEn').addEventListener('click', () => speak('At your service, sir. All systems are online.', voiceFields()));
   $('wipeBtn').addEventListener('click', () => {
     if (!window.confirm('هيتمسح كل المفاتيح والإعدادات من المتصفح ده. متأكد؟')) return;
     ['settings', 'token', 'yt_snapshot'].forEach(store.del);
@@ -532,7 +584,10 @@
     location.reload();
   });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); resumeListening(); } });
-  if (window.speechSynthesis) speechSynthesis.getVoices();
+  if (window.speechSynthesis) {
+    speechSynthesis.getVoices();
+    speechSynthesis.onvoiceschanged = () => { if ($('settings').open) fillVoices(voiceFields()); }; // الأصوات بتحمّل متأخر
+  }
 
   renderServices();
   renderGoogle();
