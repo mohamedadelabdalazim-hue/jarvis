@@ -32,7 +32,14 @@
         <button id="stopBtn" type="button">إسكات</button>
       </div>
       <div id="log" aria-live="polite"></div>
+      <div id="preview" hidden>
+        <img id="previewImg" alt="الصورة المرفقة">
+        <span>الصورة جاهزة. اكتب سؤالك ودوس إرسال.</span>
+        <button id="removeImage" type="button" aria-label="شيل الصورة">✕</button>
+      </div>
       <form id="form">
+        <button id="imageBtn" type="button" title="ارفع صورة" aria-label="ارفع صورة">📷</button>
+        <input id="imageInput" type="file" accept="image/*" hidden>
         <input id="input" type="text" placeholder="اكتب طلبك..." autocomplete="off">
         <button type="submit">إرسال</button>
       </form>

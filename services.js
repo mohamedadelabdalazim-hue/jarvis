@@ -14,7 +14,8 @@
     gmail: { name: 'Gmail', url: 'https://mail.google.com/' },
     calendar: { name: 'تقويم جوجل', url: 'https://calendar.google.com/' },
     youtube: { name: 'يوتيوب (قناتك)', url: 'https://studio.youtube.com/' },
-    web: { name: 'البحث عن معلومات', url: '' }
+    web: { name: 'البحث عن معلومات', url: '' },
+    whatsapp: { name: 'واتساب (إرسال بس)', url: 'https://web.whatsapp.com/' }
   }, SOCIAL);
 
   const G = 'https://www.googleapis.com/auth/';
@@ -26,6 +27,21 @@
     if (on.calendar) s.add(G + 'calendar.events');
     if (on.youtube) s.add(G + 'youtube.readonly');
     return Array.from(s);
+  }
+
+  /* ---------- واتساب: رابط رسمي بيجهّز الرسالة، والمستخدم هو اللي يدوس إرسال ---------- */
+  // رقم دولي من غير + ولا أصفار في الأول. الموبايل المصري (01...) بيتزود له 2
+  function waNumber(phone) {
+    let n = String(phone || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '');
+    if (!n) return '';
+    if (n.startsWith('+')) n = n.slice(1);
+    else if (n.startsWith('00')) n = n.slice(2);
+    else if (/^01[0125]\d{8}$/.test(n)) n = '2' + n;
+    if (!/^[1-9]\d{7,14}$/.test(n)) throw new Error('رقم الواتساب مش مظبوط. اكتبه بكود الدولة.');
+    return n;
+  }
+  function waLink(message, phone) {
+    return 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(String(message || ''));
   }
 
   /* ---------- ترميز ---------- */
@@ -79,7 +95,7 @@
     return h ? h.value : '';
   };
 
-  /* env: { getToken(), onExpired(), fetchFn, store:{get,set}, getKeyProvider(id) } */
+  /* env: { getToken(), onExpired(), fetchFn, store:{get,set}, getKeyProvider(id), openUrl(url) } */
   function create(env) {
     const fetchFn = env.fetchFn || ((u, o) => fetch(u, o));
     const eventTitles = new Map();
@@ -251,6 +267,12 @@
     const obj = (properties, required) => ({ type: 'object', properties, required: required || [] });
     const str = description => ({ type: 'string', description });
 
+    function sendWhatsApp(a) {
+      if (!String(a.message || '').trim()) throw new Error('الرسالة فاضية');
+      const opened = env.openUrl(waLink(a.message, a.phone));
+      return { opened, sent: false, note: 'The message is only typed into WhatsApp. The user still has to press send there.' };
+    }
+
     /* الأدوات المتاحة = الأزرار المفتوحة بس */
     function tools(on) {
       const list = [];
@@ -279,6 +301,11 @@
           parameters: obj({ id: str('event id') }, ['id']),
           describe: a => 'مسح موعد:\n' + (eventTitles.get(a.id) || a.id),
           run: deleteEvent });
+      if (on.whatsapp) list.push(
+        { name: 'send_whatsapp', description: 'Prepare a WhatsApp message: opens WhatsApp with the text typed in, and the user presses send there, so never say it was sent. Give phone only if the user said a number (never guess one); without it WhatsApp lets the user pick the contact. You cannot read WhatsApp messages; the user can paste text here instead.', write: true,
+          parameters: obj({ message: str('message text'), phone: str('optional phone number') }, ['message']),
+          describe: a => 'رسالة واتساب\nإلى: ' + (a.phone || 'هتختار الشخص جوه الواتساب') + '\n\n' + a.message,
+          run: sendWhatsApp });
       const social = Object.keys(SOCIAL).filter(k => on[k]);
       if (social.length) list.push(
         { name: 'social_updates', description: 'Latest notifications from social accounts, read from their notification emails. Enabled platforms: ' + social.join(', ') + '.',
@@ -295,7 +322,7 @@
     return { tools };
   }
 
-  const Services = { SERVICES, SOCIAL, scopesFor, create, buildEmail, bodyText, b64url, unb64url };
+  const Services = { SERVICES, SOCIAL, scopesFor, create, waLink, buildEmail, bodyText, b64url, unb64url };
   if (typeof module !== 'undefined' && module.exports) module.exports = Services;
   else root.Services = Services;
 })(typeof self !== 'undefined' ? self : this);

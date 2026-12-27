@@ -4,6 +4,9 @@
 
   const MAX_TOOL_STEPS = 6;
   const MAX_RESULT_CHARS = 4000;
+  // نموذج Groq الأساسي مبيشوفش صور، فلو فيه صورة بنستخدم ده
+  const GROQ_VISION = 'qwen/qwen3.8-27b';
+  const dataUrl = img => 'data:' + img.mime + ';base64,' + img.data;
 
   /* ---------- كلمة التنبيه ---------- */
   const NAMES = 'جارفيز|جارفس|جارفيس|جارفز|جرفيز|جرفس|جارڤيز|چارفيز|jarvis|jarviz|jarves|jervis';
@@ -83,7 +86,10 @@
 
   /* كل محوّل بيرجع: { send() -> {text, calls[]} , addResults(calls, results) } */
   function geminiAdapter(p, system, history, tools, fetchFn) {
-    const contents = history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+    const contents = history.map(m => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: (m.image ? [{ inlineData: { mimeType: m.image.mime, data: m.image.data } }] : []).concat({ text: m.content })
+    }));
     const decls = tools.map(t => {
       const d = { name: t.name, description: t.description };
       if (t.parameters && Object.keys(t.parameters.properties || {}).length) d.parameters = t.parameters;
@@ -119,11 +125,16 @@
   }
 
   function openaiAdapter(p, system, history, tools, fetchFn) {
-    const messages = [{ role: 'system', content: system }].concat(history.map(m => ({ role: m.role, content: m.content })));
+    const messages = [{ role: 'system', content: system }].concat(history.map(m => ({
+      role: m.role,
+      content: m.image ? [{ type: 'text', text: m.content }, { type: 'image_url', image_url: { url: dataUrl(m.image) } }] : m.content
+    })));
+    const model = p.id === 'groq' && history.some(m => m.image) ? GROQ_VISION : p.model;
     const defs = tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: schemaOf(t) } }));
     return {
       async send() {
-        const body = { model: p.model, messages };
+        const body = { model, messages };
+        if (p.id === 'groq' && model.startsWith('qwen/')) body.reasoning_format = 'hidden'; // من غيره التفكير ممكن يظهر في الرد
         if (defs.length) body.tools = defs;
         const data = await post(fetchFn, base(p) + '/chat/completions', p, body);
         const m = data.choices && data.choices[0] && data.choices[0].message;
@@ -135,7 +146,7 @@
           try { args = JSON.parse(c.function.arguments || '{}'); } catch (e) { bad = true; }
           return { id: c.id, name: c.function.name, args: args || {}, bad };
         });
-        const text = (typeof m.content === 'string' ? m.content : '').trim();
+        const text = (typeof m.content === 'string' ? m.content : '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
         if (!calls.length && !text) throw new Error('النموذج مرجعش رد');
         const echo = { role: 'assistant', content: m.content || '' };
         if (raw.length) echo.tool_calls = raw;
@@ -149,7 +160,10 @@
   }
 
   function anthropicAdapter(p, system, history, tools, fetchFn) {
-    const messages = history.map(m => ({ role: m.role, content: m.content }));
+    const messages = history.map(m => ({
+      role: m.role,
+      content: m.image ? [{ type: 'image', source: { type: 'base64', media_type: m.image.mime, data: m.image.data } }, { type: 'text', text: m.content }] : m.content
+    }));
     const defs = tools.map(t => ({ name: t.name, description: t.description, input_schema: schemaOf(t) }));
     return {
       async send() {
