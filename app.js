@@ -103,6 +103,8 @@
     else if (missing.length) text = 'فيه زرار اتفتح محتاج صلاحية جديدة. دوس ربط جوجل تاني.';
     else text = 'مربوط ✓';
     $('googleState').textContent = text;
+    // زرار سريع يظهر بس لما الربط يكون محتاج تجديد
+    $('googleChip').hidden = !(settings.clientId && need.length && (!validToken() || missing.length));
   }
 
   function connectGoogle() {
@@ -198,6 +200,12 @@
       img.addEventListener('load', () => { $('log').scrollTop = $('log').scrollHeight; });
       div.prepend(img);
     }
+  }
+
+  /* ---------- قايمة + (الحسابات ورفع الصور) ---------- */
+  function showMenu(open) {
+    $('menu').hidden = !open;
+    $('plusBtn').setAttribute('aria-expanded', String(open));
   }
 
   /* ---------- أزرار الحسابات ---------- */
@@ -653,6 +661,7 @@
   });
   $('form').addEventListener('submit', e => {
     e.preventDefault();
+    showMenu(false);
     if (busy) return;
     stopSpeaking();
     const value = $('input').value;
@@ -660,7 +669,16 @@
     ask(value);
   });
   $('briefBtn').addEventListener('click', () => ask('اديني ملخص اليوم: مواعيد النهارده وبكرة، أهم الإيميلات غير المقروءة، وآخر تطورات الحسابات المفتوحة.', false));
-  $('imageBtn').addEventListener('click', () => $('imageInput').click());
+  $('imageBtn').addEventListener('click', () => { showMenu(false); $('imageInput').click(); });
+  $('plusBtn').addEventListener('click', () => showMenu($('menu').hidden));
+  document.addEventListener('click', e => {
+    if (!$('menu').hidden && !e.target.closest('#menu, #plusBtn, #googleChip, dialog')) showMenu(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('menu').hidden) { showMenu(false); $('plusBtn').focus(); }
+  });
+  $('googleChip').addEventListener('click', () => { showMenu(true); connectGoogle(); });
+  setInterval(renderGoogle, 60000); // عشان زرار الربط يظهر لما الجلسة تنتهي
   $('imageInput').addEventListener('change', () => {
     attach($('imageInput').files[0]);
     $('imageInput').value = ''; // عشان نفس الصورة تتختار تاني

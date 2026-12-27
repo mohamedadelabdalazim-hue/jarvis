@@ -30,32 +30,35 @@
         <span id="listenLabel">ابدأ الاستماع</span>
       </button>
       <p id="status" role="status">قول «جارفيز» وبعدها طلبك، أو اكتب تحت.</p>
+      <div id="log" aria-live="polite"></div>
       <div class="quick">
         <button id="briefBtn" type="button">☀️ ملخص اليوم</button>
         <button id="askAllBtn" type="button">🧠 اسأل كل الذكاء</button>
         <button id="stopBtn" type="button">🔇 إسكات</button>
-      </div>
-      <div id="log" aria-live="polite"></div>
-      <div id="preview" hidden>
-        <img id="previewImg" alt="الصورة المرفقة">
-        <span>الصورة جاهزة. اكتب سؤالك ودوس إرسال.</span>
-        <button id="removeImage" type="button" aria-label="شيل الصورة">✕</button>
+        <button id="googleChip" type="button" class="primary" hidden>🔗 ربط جوجل</button>
       </div>
       <form id="form">
-        <button id="imageBtn" type="button" title="ارفع صورة" aria-label="ارفع صورة">📷</button>
-        <input id="imageInput" type="file" accept="image/*" hidden>
+        <div id="menu" hidden>
+          <button id="imageBtn" type="button">📷 ارفع صورة</button>
+          <h2>الحسابات</h2>
+          <button id="googleBtn" type="button" class="primary">ربط جوجل</button>
+          <p id="googleState" class="hint"></p>
+          <div id="services"></div>
+          <p class="hint">السوشيال بيتتابع من إشعارات الإيميل، فلازم تكون مفعّلها في كل منصة.</p>
+        </div>
+        <div id="preview" hidden>
+          <img id="previewImg" alt="الصورة المرفقة">
+          <span>الصورة جاهزة. اكتب سؤالك ودوس إرسال.</span>
+          <button id="removeImage" type="button" aria-label="شيل الصورة">✕</button>
+        </div>
         <input id="input" type="text" placeholder="اكتب طلبك..." autocomplete="off">
-        <button type="submit" class="primary">إرسال</button>
+        <input id="imageInput" type="file" accept="image/*" hidden>
+        <div class="composer-row">
+          <button id="plusBtn" type="button" title="الحسابات ورفع الصور" aria-label="الحسابات ورفع الصور" aria-expanded="false" aria-controls="menu">+</button>
+          <button type="submit" class="primary">إرسال</button>
+        </div>
       </form>
     </section>
-
-    <aside>
-      <h2>الحسابات</h2>
-      <button id="googleBtn" type="button" class="primary">ربط جوجل</button>
-      <p id="googleState" class="hint"></p>
-      <div id="services"></div>
-      <p class="hint">السوشيال بيتتابع من إشعارات الإيميل، فلازم تكون مفعّلها في كل منصة.</p>
-    </aside>
   </main>
 
   <dialog id="settings">
