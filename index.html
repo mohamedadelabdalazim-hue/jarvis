@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://accounts.google.com/gsi/client; object-src 'none'; base-uri 'none'">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" content="#060b17">
   <title>جارفيز</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png">
@@ -21,15 +21,19 @@
 
   <main>
     <section class="talk">
-      <button id="listenBtn" type="button" class="orb" aria-pressed="false">
-        <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <p id="greeting" class="greeting"></p>
+      <button id="listenBtn" type="button" class="orb" aria-pressed="false" data-state="idle">
+        <span class="orb-face" aria-hidden="true">
+          <span class="spin"></span><span class="ring"></span><span class="ring inner"></span>
+          <span class="core"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></span>
+        </span>
         <span id="listenLabel">ابدأ الاستماع</span>
       </button>
       <p id="status" role="status">قول «جارفيز» وبعدها طلبك، أو اكتب تحت.</p>
       <div class="quick">
-        <button id="briefBtn" type="button">ملخص اليوم</button>
-        <button id="askAllBtn" type="button">اسأل كل الذكاء</button>
-        <button id="stopBtn" type="button">إسكات</button>
+        <button id="briefBtn" type="button">☀️ ملخص اليوم</button>
+        <button id="askAllBtn" type="button">🧠 اسأل كل الذكاء</button>
+        <button id="stopBtn" type="button">🔇 إسكات</button>
       </div>
       <div id="log" aria-live="polite"></div>
       <div id="preview" hidden>
@@ -41,7 +45,7 @@
         <button id="imageBtn" type="button" title="ارفع صورة" aria-label="ارفع صورة">📷</button>
         <input id="imageInput" type="file" accept="image/*" hidden>
         <input id="input" type="text" placeholder="اكتب طلبك..." autocomplete="off">
-        <button type="submit">إرسال</button>
+        <button type="submit" class="primary">إرسال</button>
       </form>
     </section>
 

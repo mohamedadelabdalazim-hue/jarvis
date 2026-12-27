@@ -42,6 +42,17 @@
     }));
   }
 
+  /* ---------- الشكل ---------- */
+  // حالة الدايرة: بيفكر / بيتكلم / سامعك / واقف
+  function paintOrb() {
+    $('listenBtn').dataset.state = busy ? 'thinking' : speaking ? 'speaking' : listening ? 'listening' : 'idle';
+  }
+
+  function greet() {
+    const hour = new Date().getHours();
+    $('greeting').textContent = (hour >= 4 && hour < 12 ? 'صباح الخير ' : 'مساء الخير ') + (settings.userName || 'يا فندم');
+  }
+
   /* ---------- سجل المحادثة ---------- */
   const history = [];
   let busy = false;
@@ -329,6 +340,7 @@
     Object.assign(settings, voiceFields());
     settings.clientId = $('clientId').value.trim();
     save();
+    greet();
     renderGoogle();
     if (settings.clientId) loadGis().catch(() => {});
     if (listening && recognition) recognition.abort(); // يعيد التشغيل باللغة الجديدة
@@ -387,6 +399,7 @@
     }
     history.push({ role: 'user', content: command, image });
     setStatus('بفكر...');
+    paintOrb();
     let reply = '';
     try {
       const r = await Core.runAgent({
@@ -410,6 +423,7 @@
     busy = false;
     renderGoogle();
     setStatus(listening ? 'سامعك. قول «جارفيز».' : 'جاهز.');
+    paintOrb();
     speak(reply);
     resumeListening();
   }
@@ -426,6 +440,7 @@
     addUserMessage(text, image);
     setImage(null);
     setStatus('بسأل ' + list.length + '...');
+    paintOrb();
     await Promise.all(list.map(async p => {
       try {
         const r = await Core.runAgent({ providers: [p], system: 'Answer briefly in the user\'s language.', history: [{ role: 'user', content: text, image }] });
@@ -436,6 +451,7 @@
     }));
     busy = false;
     setStatus('جاهز.');
+    paintOrb();
     resumeListening();
   }
 
@@ -461,6 +477,7 @@
     if (id !== speakId) return;
     clearTimeout(watchdog);
     speaking = false;
+    paintOrb();
     resumeListening();
   }
 
@@ -508,6 +525,7 @@
     speechSynthesis.cancel();
     pauseListening();
     speaking = true;
+    paintOrb();
     const arabic = /[\u0600-\u06FF]/.test(text);
     const voice = arabic ? pickVoice('ar', cfg.voiceAr) : pickVoice('en', cfg.voiceEn);
     if (arabic && speechSynthesis.getVoices().length && !voice && !voiceWarned) {
@@ -619,6 +637,7 @@
     $('listenBtn').setAttribute('aria-pressed', String(value));
     $('listenLabel').textContent = value ? 'بسمعك — دوس للإيقاف' : 'ابدأ الاستماع';
     setStatus(value ? 'سامعك. قول «جارفيز».' : 'الاستماع متوقف.');
+    paintOrb();
     if (value) { startRecognition(); keepAwake(); }
     else {
       awaitingUntil = 0;
@@ -675,6 +694,7 @@
     speechSynthesis.onvoiceschanged = () => { if ($('settings').open) fillVoices(voiceFields()); }; // الأصوات بتحمّل متأخر
   }
 
+  greet();
   renderServices();
   renderGoogle();
   if (settings.clientId) loadGis().catch(() => {});
