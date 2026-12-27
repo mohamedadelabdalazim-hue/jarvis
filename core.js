@@ -25,17 +25,17 @@
 
   /* ---------- مزودين الذكاء الاصطناعي ---------- */
   const PRESETS = [
-    { id: 'groq', name: 'Groq (مجاني)', type: 'openai', baseUrl: 'https://api.groq.com/openai/v1',
+    { id: 'groq', name: 'جروك (مجاني)', type: 'openai', baseUrl: 'https://api.groq.com/openai/v1',
       model: 'openai/gpt-oss-120b', keyUrl: 'https://console.groq.com/keys' },
-    { id: 'gemini', name: 'Google Gemini (مجاني)', type: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    { id: 'gemini', name: 'جيميني من جوجل (مجاني)', type: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
       model: 'gemini-3.5-flash-lite', keyUrl: 'https://aistudio.google.com/apikey' },
-    { id: 'openrouter', name: 'OpenRouter (نماذج مجانية)', type: 'openai', baseUrl: 'https://openrouter.ai/api/v1',
+    { id: 'openrouter', name: 'أوبن راوتر (مجاني)', type: 'openai', baseUrl: 'https://openrouter.ai/api/v1',
       model: 'openrouter/free', keyUrl: 'https://openrouter.ai/keys' },
-    { id: 'anthropic', name: 'Claude (مدفوع)', type: 'anthropic', baseUrl: 'https://api.anthropic.com/v1',
+    { id: 'anthropic', name: 'كلود (مدفوع)', type: 'anthropic', baseUrl: 'https://api.anthropic.com/v1',
       model: 'claude-haiku-5-5', keyUrl: 'https://console.anthropic.com/' },
-    { id: 'openai', name: 'OpenAI (مدفوع)', type: 'openai', baseUrl: 'https://api.openai.com/v1',
+    { id: 'openai', name: 'أوبن إيه آي (مدفوع)', type: 'openai', baseUrl: 'https://api.openai.com/v1',
       model: '', keyUrl: 'https://platform.openai.com/api-keys' },
-    { id: 'custom', name: 'خدمة تانية متوافقة مع OpenAI', type: 'openai', baseUrl: '', model: '', keyUrl: '' }
+    { id: 'custom', name: 'خدمة تانية (متوافقة مع أوبن إيه آي)', type: 'openai', baseUrl: '', model: '', keyUrl: '' }
   ];
 
   const usable = p => p.enabled && p.key && p.model && p.baseUrl;
@@ -64,10 +64,14 @@
     try { data = await res.json(); } catch (e) { /* رد مش JSON */ }
     if (!res.ok) {
       const detail = data && data.error && (data.error.message || data.error);
+      // رسالة الخدمة نفسها إنجليزي: بتتسجل في الـ console للتشخيص، والمعروض عربي
+      if (detail) console.warn(res.status, String(detail).slice(0, 300));
       const hint = res.status === 429 ? 'خلصت الحصة أو الطلبات كتير، استنى شوية'
-        : res.status === 401 || res.status === 403 ? 'المفتاح غلط أو ملوش صلاحية'
-        : res.status === 404 ? 'النموذج أو العنوان مش موجود' : 'خطأ من الخدمة';
-      const err = new Error(hint + ' (' + res.status + ')' + (detail ? ': ' + String(detail).slice(0, 200) : ''));
+        : res.status === 401 || res.status === 403 || /api.?key/i.test(String(detail)) ? 'المفتاح غلط أو ملوش صلاحية'
+        : res.status === 404 ? 'النموذج أو العنوان مش موجود'
+        : res.status === 413 ? 'الطلب كبير على الخدمة'
+        : res.status >= 500 ? 'الخدمة واقعة دلوقتي، جرّب بعد شوية' : 'خطأ من الخدمة';
+      const err = new Error(hint + ' (' + res.status + ')');
       err.status = res.status;
       throw err;
     }
@@ -214,7 +218,7 @@
     const { providers, system, history, tools = [], confirm = async () => false } = opts;
     const fetchFn = opts.fetchFn || ((u, o) => fetch(u, o));
     const list = providers.filter(usable);
-    if (!list.length) throw new Error('مفيش ذكاء اصطناعي متفعّل. افتح الإعدادات وحط مفتاح Groq أو Gemini.');
+    if (!list.length) throw new Error('مفيش ذكاء اصطناعي متفعّل. افتح الإعدادات وحط مفتاح جروك أو جيميني.');
     const errors = [];
     const state = { done: new Set(), wrote: [] };
     for (const p of list) {

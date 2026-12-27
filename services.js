@@ -5,13 +5,13 @@
   const SOCIAL = {
     facebook: { name: 'فيسبوك', query: 'from:facebookmail.com', url: 'https://www.facebook.com/' },
     instagram: { name: 'إنستجرام', query: 'from:instagram.com', url: 'https://www.instagram.com/' },
-    x: { name: 'X (تويتر)', query: '{from:x.com from:twitter.com}', url: 'https://x.com/' },
+    x: { name: 'تويتر (إكس)', query: '{from:x.com from:twitter.com}', url: 'https://x.com/' },
     linkedin: { name: 'لينكدإن', query: 'from:linkedin.com', url: 'https://www.linkedin.com/' },
     tiktok: { name: 'تيك توك', query: 'from:tiktok.com', url: 'https://www.tiktok.com/' }
   };
 
   const SERVICES = Object.assign({
-    gmail: { name: 'Gmail', url: 'https://mail.google.com/' },
+    gmail: { name: 'جيميل', url: 'https://mail.google.com/' },
     calendar: { name: 'تقويم جوجل', url: 'https://calendar.google.com/' },
     youtube: { name: 'يوتيوب (قناتك)', url: 'https://studio.youtube.com/' },
     web: { name: 'البحث عن معلومات', url: '' },
@@ -42,6 +42,17 @@
   }
   function waLink(message, phone) {
     return 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(String(message || ''));
+  }
+
+  /* ---------- التاريخ بالعربي (بدل 2026-12-27T17:00:00) ---------- */
+  function when(value) {
+    const v = String(value || '');
+    const dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const d = new Date(dayOnly ? v + 'T00:00:00' : v);
+    if (!(dayOnly || /^\d{4}-\d{2}-\d{2}T\d/.test(v)) || isNaN(d)) return v;
+    const opts = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+    if (!dayOnly) Object.assign(opts, { hour: 'numeric', minute: '2-digit' });
+    return d.toLocaleString('ar-EG-u-nu-latn', opts);
   }
 
   /* ---------- ترميز ---------- */
@@ -156,7 +167,7 @@
         timeMin: from.toISOString(), timeMax: to.toISOString()
       }));
       return (data.items || []).map(e => {
-        eventTitles.set(e.id, (e.summary || 'بدون عنوان') + ' (' + ((e.start && (e.start.dateTime || e.start.date)) || '') + ')');
+        eventTitles.set(e.id, (e.summary || 'بدون عنوان') + ' (' + when(e.start && (e.start.dateTime || e.start.date)) + ')');
         return { id: e.id, title: e.summary || 'بدون عنوان', start: e.start && (e.start.dateTime || e.start.date),
           end: e.end && (e.end.dateTime || e.end.date), location: e.location };
       });
@@ -291,11 +302,11 @@
           parameters: obj({ from: str('ISO start'), to: str('ISO end') }), run: listEvents },
         { name: 'create_event', description: 'Create a calendar event. start/end are ISO 8601 local time. The app asks the user to confirm.', write: true,
           parameters: obj({ title: str('title'), start: str('ISO start'), end: str('ISO end'), description: str('notes') }, ['title', 'start']),
-          describe: a => 'إضافة موعد\n' + a.title + '\nمن: ' + a.start + (a.end ? '\nإلى: ' + a.end : ' (ساعة)') + (a.description ? '\n' + a.description : ''),
+          describe: a => 'إضافة موعد\n' + a.title + '\nمن: ' + when(a.start) + (a.end ? '\nإلى: ' + when(a.end) : '\nالمدة: ساعة') + (a.description ? '\n' + a.description : ''),
           run: createEvent },
         { name: 'update_event', description: 'Change an event (id from list_events). The app asks the user to confirm.', write: true,
           parameters: obj({ id: str('event id'), title: str('new title'), start: str('new ISO start'), end: str('new ISO end') }, ['id']),
-          describe: a => 'تعديل موعد: ' + (eventTitles.get(a.id) || a.id) + (a.title ? '\nالعنوان الجديد: ' + a.title : '') + (a.start ? '\nالبداية: ' + a.start : '') + (a.end ? '\nالنهاية: ' + a.end : ''),
+          describe: a => 'تعديل موعد: ' + (eventTitles.get(a.id) || a.id) + (a.title ? '\nالعنوان الجديد: ' + a.title : '') + (a.start ? '\nالبداية: ' + when(a.start) : '') + (a.end ? '\nالنهاية: ' + when(a.end) : ''),
           run: updateEvent },
         { name: 'delete_event', description: 'Delete an event (id from list_events). The app asks the user to confirm.', write: true,
           parameters: obj({ id: str('event id') }, ['id']),
