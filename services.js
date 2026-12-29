@@ -15,6 +15,7 @@
     calendar: { name: 'تقويم جوجل', url: 'https://calendar.google.com/' },
     youtube: { name: 'يوتيوب (قناتك)', url: 'https://studio.youtube.com/' },
     web: { name: 'البحث عن معلومات', url: '' },
+    cameras: { name: 'كاميرات مباشرة (يوتيوب)', url: '' },
     whatsapp: { name: 'واتساب (إرسال بس)', url: 'https://web.whatsapp.com/' }
   }, SOCIAL);
 
@@ -25,7 +26,7 @@
     if (on.gmail) { s.add(G + 'gmail.readonly'); s.add(G + 'gmail.send'); }
     if (Object.keys(SOCIAL).some(k => on[k])) s.add(G + 'gmail.readonly');
     if (on.calendar) s.add(G + 'calendar.events');
-    if (on.youtube) s.add(G + 'youtube.readonly');
+    if (on.youtube || on.cameras) s.add(G + 'youtube.readonly');
     return Array.from(s);
   }
 
@@ -53,6 +54,29 @@
     const opts = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
     if (!dayOnly) Object.assign(opts, { hour: 'numeric', minute: '2-digit' });
     return d.toLocaleString('ar-EG-u-nu-latn', opts);
+  }
+
+  /* ---------- المدن (للطقس والكرة الأرضية) ---------- */
+  const CITIES = [
+    ['القاهرة', 'Cairo', 30.04, 31.24], ['الإسكندرية', 'Alexandria', 31.20, 29.92], ['مكة', 'Makkah', 21.42, 39.83],
+    ['دبي', 'Dubai', 25.20, 55.27], ['إسطنبول', 'Istanbul', 41.01, 28.98], ['روما', 'Rome', 41.90, 12.50],
+    ['باريس', 'Paris', 48.85, 2.35], ['لندن', 'London', 51.51, -0.13], ['هلسنكي', 'Helsinki', 60.17, 24.94],
+    ['طوكيو', 'Tokyo', 35.68, 139.69], ['نيويورك', 'New York', 40.71, -74.01], ['سيدني', 'Sydney', -33.87, 151.21]
+  ].map(c => ({ ar: c[0], en: c[1], lat: c[2], lon: c[3] }));
+
+  // أكواد الطقس العالمية (WMO)
+  function weatherText(code) {
+    if (code === 0) return 'صافي';
+    if (code <= 2) return 'غيوم خفيفة';
+    if (code === 3) return 'غايم';
+    if (code === 45 || code === 48) return 'شبورة';
+    if (code >= 51 && code <= 57) return 'رذاذ';
+    if (code >= 61 && code <= 67) return 'مطر';
+    if (code >= 71 && code <= 77) return 'تلج';
+    if (code >= 80 && code <= 82) return 'زخات مطر';
+    if (code === 85 || code === 86) return 'زخات تلج';
+    if (code >= 95) return 'عاصفة رعدية';
+    return 'غير معروف';
   }
 
   /* ---------- ترميز ---------- */
@@ -100,6 +124,10 @@
       .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
     return text.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
   }
+
+  const plain = text => String(text)
+    .replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(Number(n)))
+    .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
   const header = (msg, name) => {
     const h = ((msg.payload && msg.payload.headers) || []).find(x => x.name.toLowerCase() === name.toLowerCase());
@@ -275,6 +303,56 @@
       return { source: 'ويكيبيديا فقط (مش أخبار لحظية)', results: pages.map(p => ({ title: p.title, text: (p.extract || '').slice(0, 900) })) };
     }
 
+    async function weather(city) {
+      const name = String(city || (env.city && env.city()) || 'القاهرة').trim();
+      let place = CITIES.find(c => c.ar === name || c.en.toLowerCase() === name.toLowerCase());
+      if (!place) {
+        const found = await fetchFn('https://geocoding-api.open-meteo.com/v1/search?' + new URLSearchParams({ name, count: '1', language: 'ar' }));
+        const hit = found.ok && ((await found.json()).results || [])[0];
+        if (!hit) throw new Error('مش لاقي المدينة دي: ' + name);
+        place = { ar: hit.name, lat: hit.latitude, lon: hit.longitude };
+      }
+      const res = await fetchFn('https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+        latitude: place.lat, longitude: place.lon, timezone: 'auto', forecast_days: '1',
+        current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m',
+        daily: 'temperature_2m_max,temperature_2m_min'
+      }));
+      if (!res.ok) throw new Error('خدمة الطقس مش متاحة دلوقتي');
+      const d = await res.json();
+      const c = d.current || {};
+      const day = d.daily || {};
+      return {
+        city: place.ar, condition: weatherText(c.weather_code), temperature: Math.round(c.temperature_2m),
+        feelsLike: Math.round(c.apparent_temperature), humidity: c.relative_humidity_2m, windKmh: Math.round(c.wind_speed_10m),
+        max: Math.round((day.temperature_2m_max || [])[0]), min: Math.round((day.temperature_2m_min || [])[0]),
+        source: 'Open-Meteo.com'
+      };
+    }
+
+    // بث مباشر من يوتيوب (مش مضمون إنه كاميرا ثابتة)
+    async function searchLive(place, max) {
+      const token = env.getToken();
+      if (!token) throw new Error('جوجل مش مربوط. دوس «ربط جوجل».');
+      const res = await fetchFn(YT + 'search?' + new URLSearchParams({
+        part: 'snippet', type: 'video', eventType: 'live', videoEmbeddable: 'true',
+        maxResults: String(max || 3), q: String(place).slice(0, 80) + ' live camera'
+      }), { headers: { Authorization: 'Bearer ' + token } });
+      if (res.status === 401) { env.onExpired(); throw new Error('جلسة جوجل انتهت. دوس «ربط جوجل» تاني.'); }
+      let data = {};
+      try { data = await res.json(); } catch (e) { /* فاضي */ }
+      if (!res.ok) {
+        const detail = String((data.error && data.error.message) || '');
+        console.warn(res.status, detail.slice(0, 300));
+        if (/has not been used|is disabled/i.test(detail)) throw new Error('لازم تفعّل خدمة يوتيوب من موقع جوجل (الطريقة في الدليل).');
+        if (/quota/i.test(detail)) throw new Error('خلصت حصة البحث المجانية النهارده. جرّب بكرة.');
+        if (/scope|permission/i.test(detail)) throw new Error('محتاج صلاحية يوتيوب. دوس «ربط جوجل» تاني.');
+        throw new Error('يوتيوب رفض الطلب (' + res.status + ')');
+      }
+      return (data.items || [])
+        .filter(i => i.id && /^[\w-]{11}$/.test(i.id.videoId || ''))
+        .map(i => ({ id: i.id.videoId, title: plain((i.snippet && i.snippet.title) || '') }));
+    }
+
     const obj = (properties, required) => ({ type: 'object', properties, required: required || [] });
     const str = description => ({ type: 'string', description });
 
@@ -325,15 +403,17 @@
       if (on.youtube) list.push(
         { name: 'youtube_updates', description: 'Stats of the user own YouTube channel, change since last check, latest videos.', parameters: obj({}), run: youtubeUpdates });
       if (on.web) list.push(
+        { name: 'get_weather', description: 'Current weather and today high/low for a city. Omit city for the user\'s own city.',
+          parameters: obj({ city: str('city name') }), run: a => weather(a.city) },
         { name: 'search_web', description: 'Look up facts or recent information. Do not put private data from emails or calendar in the query.',
           parameters: obj({ query: str('search query') }, ['query']), run: searchWeb });
       return list;
     }
 
-    return { tools };
+    return { tools, weather, searchLive };
   }
 
-  const Services = { SERVICES, SOCIAL, scopesFor, create, waLink, buildEmail, bodyText, b64url, unb64url };
+  const Services = { SERVICES, SOCIAL, CITIES, weatherText, scopesFor, create, waLink, buildEmail, bodyText, b64url, unb64url };
   if (typeof module !== 'undefined' && module.exports) module.exports = Services;
   else root.Services = Services;
 })(typeof self !== 'undefined' ? self : this);

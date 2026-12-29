@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://accounts.google.com/gsi/client; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/@mediapipe/; object-src 'none'; base-uri 'none'">
   <meta name="theme-color" content="#060b17">
   <title>جارفيز</title>
   <link rel="manifest" href="manifest.json">
@@ -14,6 +14,7 @@
   <header>
     <h1>جارفيز</h1>
     <nav>
+      <button id="openDesk" type="button">المكتب</button>
       <a href="guide.html" target="_blank" rel="noopener">الدليل</a>
       <button id="openSettings" type="button">الإعدادات</button>
     </nav>
@@ -40,6 +41,7 @@
       <form id="form">
         <div id="menu" hidden>
           <button id="imageBtn" type="button">📷 ارفع صورة</button>
+          <button id="clapToggle" type="button" class="toggle" aria-pressed="false">👏 صحّيني بتصفيقتين</button>
           <h2>الحسابات</h2>
           <button id="googleBtn" type="button" class="primary">ربط جوجل</button>
           <p id="googleState" class="hint"></p>
@@ -61,6 +63,34 @@
     </section>
   </main>
 
+  <section id="desk" hidden aria-label="المكتب الهولوغرافي">
+    <video id="deskVideo" autoplay muted playsinline></video>
+    <canvas id="deskHands"></canvas>
+    <p id="deskStatus" role="status"></p>
+    <div id="deskWins"></div>
+    <p id="deskCaption" dir="auto" aria-live="polite"></p>
+    <nav id="deskDock">
+      <button id="deskMic" type="button" aria-pressed="false">🎤<span>الاستماع</span></button>
+      <button id="deskCam" type="button" aria-pressed="true">📷<span>الكاميرا</span></button>
+      <button id="deskHandsBtn" type="button" aria-pressed="false">✋<span>الإيد</span></button>
+      <button type="button" data-open="clock">🕒<span>الساعة</span></button>
+      <button type="button" data-open="weather">🌤️<span>الطقس</span></button>
+      <button type="button" data-open="calendar">📅<span>المواعيد</span></button>
+      <button type="button" data-open="email">✉️<span>الإيميلات</span></button>
+      <button type="button" data-open="globe">🌍<span>الكرة</span></button>
+      <button type="button" data-open="cameras">📹<span>بث مباشر</span></button>
+      <button id="deskClear" type="button">🧹<span>امسح</span></button>
+      <button id="deskExit" type="button">✕<span>خروج</span></button>
+    </nav>
+  </section>
+
+  <div id="bootScreen" hidden>
+    <div class="boot-core"><i></i><i></i><i></i><b></b></div>
+    <div class="boot-line"></div>
+    <p class="boot-name">جارفيز</p>
+    <p id="bootSub" class="boot-sub"></p>
+  </div>
+
   <dialog id="settings">
     <h2>الإعدادات</h2>
     <label>يناديك بإيه؟ <input id="userName" type="text" placeholder="يا فندم"></label>
@@ -71,6 +101,8 @@
       </select>
     </label>
     <label class="row"><input id="speak" type="checkbox"> يرد بالصوت</label>
+    <label class="row"><input id="boot" type="checkbox"> شاشة ترحيب لما التطبيق يفتح</label>
+    <label>مدينتك (للطقس) <input id="city" type="text" placeholder="القاهرة"></label>
 
     <h3>صوت جارفيز</h3>
     <label>صوت العربي <select id="voiceAr"></select></label>
@@ -107,6 +139,8 @@
 
   <script src="core.js"></script>
   <script src="services.js"></script>
+  <script src="wake.js"></script>
+  <script src="holo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
