@@ -371,8 +371,8 @@
         function draw() {
           c.clearRect(0, 0, size, size);
           const glow = c.createRadialGradient(middle - 40, middle - 40, 20, middle, middle, radius);
-          glow.addColorStop(0, 'rgba(14,116,144,.75)');
-          glow.addColorStop(1, 'rgba(3,15,35,.85)');
+          glow.addColorStop(0, '#0e7490');
+          glow.addColorStop(1, '#0b3556');
           c.fillStyle = glow;
           c.beginPath();
           c.arc(middle, middle, radius, 0, Math.PI * 2);
@@ -408,7 +408,10 @@
             const y = [q.y - 7, q.y + 15].find(at => !labels.some(l => Math.abs(l.x - q.x) < l.half + half && Math.abs(l.y - at) < 11));
             if (y === undefined) return;
             labels.push({ x: q.x, y, half });
-            c.fillStyle = '#e8eefb';
+            c.lineWidth = 3;
+            c.strokeStyle = 'rgba(3,20,35,.85)';
+            c.strokeText(city.ar, q.x, y);
+            c.fillStyle = '#ffffff';
             c.fillText(city.ar, q.x, y);
           });
         }

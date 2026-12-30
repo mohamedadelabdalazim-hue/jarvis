@@ -46,9 +46,122 @@
   }
 
   /* ---------- الشكل ---------- */
-  // حالة الدايرة: بيفكر / بيتكلم / سامعك / واقف
+  // حالة الدايرة: سمع «جارفيز» / بيفكر / بيتكلم / سامعك / واقف. كل حالة ليها لون
+  let flashUntil = 0;
+  let orbTimer = null;
   function paintOrb() {
-    $('listenBtn').dataset.state = busy ? 'thinking' : speaking ? 'speaking' : listening ? 'listening' : 'idle';
+    clearTimeout(orbTimer);
+    const now = Date.now();
+    const flash = now < flashUntil;
+    const waiting = listening && !busy && now < awaitingUntil; // نده عليه ومستني الطلب
+    const state = flash || waiting ? 'awake' : busy ? 'thinking' : speaking ? 'speaking' : listening ? 'listening' : 'idle';
+    $('listenBtn').dataset.state = state;
+    $('desk').dataset.state = state;
+    if (flash || waiting) orbTimer = setTimeout(paintOrb, (flash ? flashUntil : awaitingUntil) - now + 20);
+  }
+  function wakeFlash(ms) {
+    flashUntil = Date.now() + ms;
+    paintOrb();
+  }
+  // المايك لاقط صوت كلام دلوقتي
+  function setHearing(on) {
+    $('listenBtn').classList.toggle('hearing', on);
+    $('desk').classList.toggle('hearing', on);
+  }
+
+  // الكرة: نقط مجسّمة بتلف، وشكلها بيتغير مع الحالة
+  function createOrbShape(button, canvas) {
+    const g = canvas.getContext && canvas.getContext('2d');
+    if (!g) return;
+    const SIZE = 208, MID = SIZE / 2, R = 62, N = 460, TURN = Math.PI * 2;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = canvas.height = SIZE * ratio;
+    g.scale(ratio, ratio);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const points = Array.from({ length: N }, (_, i) => {
+      const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5));
+      return { x: r * Math.cos(a), y, z: r * Math.sin(a), at: null };
+    });
+    const SPEED = { idle: .25, listening: .45, awake: 1.3, thinking: .5, speaking: .6 };
+
+    // مكان النقطة المطلوب في كل حالة
+    function target(p, i, state, hearing, t) {
+      if (state === 'thinking') { // تلات حلقات متقاطعة
+        const ring = i % 3;
+        const a = Math.floor(i / 3) / (N / 3) * TURN + t * (1.4 + ring * .5);
+        const tilt = [0, 1.15, -1.15][ring];
+        return [1.15 * Math.cos(a), 1.15 * Math.sin(a) * Math.sin(tilt), 1.15 * Math.sin(a) * Math.cos(tilt)];
+      }
+      let r = 1 + .025 * Math.sin(t * 1.4);
+      if (state === 'listening') { // موجات صوت
+        r = 1 + (hearing ? .24 : .13) * Math.sin(8 * p.y + t * (hearing ? 10 : 3));
+      }
+      return [p.x * r, p.y * r, p.z * r];
+    }
+
+    // النجمة وموجة الكلام بيغيّروا الحدود اللي إنت شايفها
+    function outline(x, y, t, star, voice) {
+      const around = Math.atan2(y, x);
+      const loud = .75 + .25 * Math.sin(t * 6.5) * Math.sin(t * 2.3);
+      return 1 + star * (.55 * Math.pow(Math.abs(Math.cos(3 * around + t * .9)), 3) - .2)
+        + voice * loud * (.17 * Math.sin(8 * around + t * 7) + .07 * Math.sin(3 * around - t * 4));
+    }
+
+    let angle = 0, last = 0, frame = 0, seen = '', light = '', dark = '', star = 0, voice = 0;
+    function draw(now) {
+      const state = button.dataset.state || 'idle';
+      const hearing = button.classList.contains('hearing');
+      if (state !== seen) {
+        seen = state;
+        const style = getComputedStyle(button);
+        light = style.getPropertyValue('--c').trim();
+        dark = style.getPropertyValue('--deep').trim();
+      }
+      const dt = last ? Math.min((now - last) / 1000, .1) : 0;
+      const t = now / 1000;
+      const k = still.matches || !dt ? 1 : 1 - Math.exp(-dt * 8); // انتقال ناعم من شكل لشكل
+      last = now;
+      angle += dt * SPEED[state];
+      star += ((state === 'awake' ? 1 : 0) - star) * k;
+      voice += ((state === 'speaking' ? 1 : 0) - voice) * k;
+      const sin = Math.sin(angle), cos = Math.cos(angle), ts = Math.sin(.38), tc = Math.cos(.38);
+      g.clearRect(0, 0, SIZE, SIZE);
+      const size = R * (state === 'thinking' ? .5 : .72);
+      const glow = g.createRadialGradient(MID - 8, MID - 10, 1, MID, MID, size);
+      glow.addColorStop(0, '#ffffff');
+      glow.addColorStop(.4, light);
+      glow.addColorStop(1, light + '00');
+      g.globalAlpha = 1;
+      g.fillStyle = glow;
+      g.beginPath(); g.arc(MID, MID, size, 0, TURN); g.fill();
+      g.fillStyle = dark;
+      points.forEach((p, i) => {
+        const to = target(p, i, state, hearing, t);
+        if (!p.at) p.at = to.slice();
+        else for (let n = 0; n < 3; n++) p.at[n] += (to[n] - p.at[n]) * k;
+        const x = p.at[0] * cos + p.at[2] * sin, z0 = p.at[2] * cos - p.at[0] * sin;
+        const y = p.at[1] * tc - z0 * ts, z = p.at[1] * ts + z0 * tc;
+        const depth = 1 + z * .15, front = Math.max(0, Math.min(1, (z + 1) / 2));
+        const far = R * depth * outline(x, y, t, star, voice);
+        g.globalAlpha = .3 + .7 * front;
+        g.beginPath(); g.arc(MID + x * far, MID + y * far, 1 + 1.4 * front, 0, TURN); g.fill();
+      });
+      g.globalAlpha = 1;
+    }
+
+    function loop(now) {
+      if (!document.body.classList.contains('desk-open')) draw(now);
+      frame = requestAnimationFrame(loop);
+    }
+    function start() {
+      cancelAnimationFrame(frame);
+      last = 0;
+      if (still.matches) draw(0); else frame = requestAnimationFrame(loop);
+    }
+    // لو الحركة متقفلة في الجهاز بنرسم الشكل مرة كل ما الحالة تتغير
+    new MutationObserver(() => { if (still.matches) draw(0); }).observe(button, { attributes: true, attributeFilter: ['data-state', 'class'] });
+    if (still.addEventListener) still.addEventListener('change', start);
+    start();
   }
 
   function greet() {
@@ -213,6 +326,7 @@
     }
     Wake.boot(settings.userName);
     if (Recognition && !listening) setListening(true);
+    wakeFlash(4200); // يفضل دهبي بعد ما شاشة الترحيب تختفي
     speak('أهلاً ' + (settings.userName || 'يا فندم') + '. تحت أمرك.');
   }
 
@@ -689,8 +803,10 @@
     const wake = Core.detectWake(transcript);
     if (!wake.woke && Date.now() < awaitingUntil) { awaitingUntil = 0; ask(transcript); return; }
     if (!wake.woke) return;
+    wakeFlash(1200);
     if (wake.command) { awaitingUntil = 0; ask(wake.command); return; }
     awaitingUntil = Date.now() + 12000;
+    paintOrb();
     setStatus('أيوه، اتفضل...');
     speak(settings.lang.startsWith('ar') ? 'أيوه ' + (settings.userName || 'يا فندم') : 'Yes?');
   }
@@ -703,6 +819,8 @@
     r.lang = settings.lang;
     r.continuous = !isAndroid; // أندرويد بيكرر النتائج مع الوضع المستمر
     r.interimResults = false;
+    r.onspeechstart = () => { if (recognition === r) setHearing(true); };
+    r.onspeechend = () => setHearing(false);
     r.onresult = e => {
       networkErrors = 0;
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -725,6 +843,7 @@
     r.onend = () => {
       if (recognition !== r) return;
       running = false;
+      setHearing(false);
       if (listening) restartTimer = setTimeout(startRecognition, 400);
     };
     try { r.start(); running = true; }
@@ -733,6 +852,7 @@
 
   function pauseListening() {
     clearTimeout(restartTimer);
+    setHearing(false);
     if (recognition && running) {
       const r = recognition;
       recognition = null;
@@ -758,6 +878,7 @@
     $('listenBtn').setAttribute('aria-pressed', String(value));
     $('listenLabel').textContent = value ? 'بسمعك — دوس للإيقاف' : 'ابدأ الاستماع';
     setStatus(value ? 'سامعك. قول «جارفيز».' : 'الاستماع متوقف.');
+    if (!value) { awaitingUntil = 0; flashUntil = 0; }
     paintOrb();
     desk.listening(value);
     syncClap();
@@ -837,6 +958,7 @@
   }
 
   greet();
+  createOrbShape($('listenBtn'), $('orbCanvas'));
   if (settings.boot) Wake.boot(settings.userName);
   paintClap();
   syncClap();
