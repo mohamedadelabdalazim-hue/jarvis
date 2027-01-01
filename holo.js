@@ -151,74 +151,86 @@
     return dots;
   }
 
-  /* ---------- خلفية الهولوجرام: كرة أرضية على قاعدة، وحواليها حلقات ونور ---------- */
-  function scene(canvas) {
-    const c = canvas.getContext && canvas.getContext('2d');
-    if (!c) return;
-    const TURN = Math.PI * 2;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const frac = n => n - Math.floor(n);
-    const sparks = Array.from({ length: 44 }, (v, i) => ({ u: frac(i * .618), v: frac(i * .381 + .1), size: 1 + frac(i * .73) * 1.8, speed: .012 + frac(i * .29) * .03 }));
-    // خطوط الطول والعرض
-    const grid = [];
-    for (let lon = -180; lon < 180; lon += 30) grid.push(Array.from({ length: 37 }, (v, i) => vector(lon, -90 + i * 5)));
-    for (let lat = -60; lat <= 60; lat += 30) grid.push(Array.from({ length: 73 }, (v, i) => vector(-180 + i * 5, lat)));
-    let W = 0, H = 0, cx = 0, cy = 0, R = 100, base = 0, dots = [], last = 0, time = 0, lon0 = 30;
+  /* ---------- الكرة الهولوجرام: كرة أرضية على قاعدة نور (في الصفحة وعلى المكتب) ---------- */
+  const TURN = Math.PI * 2;
+  const frac = n => n - Math.floor(n);
+  const rgba = (hex, alpha) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  };
+  // خطوط الطول والعرض
+  const grid = [];
+  for (let lon = -180; lon < 180; lon += 30) grid.push(Array.from({ length: 37 }, (v, i) => vector(lon, -90 + i * 5)));
+  for (let lat = -60; lat <= 60; lat += 30) grid.push(Array.from({ length: 73 }, (v, i) => vector(-180 + i * 5, lat)));
 
-    const desk = () => document.body.classList.contains('desk-open');
-    function layout() {
-      W = window.innerWidth;
-      H = window.innerHeight;
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.round(W * ratio);
-      canvas.height = Math.round(H * ratio);
-      c.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const log = document.getElementById('log');
-      const box = log && !desk() ? log.getBoundingClientRect() : null;
-      if (box && box.height) { // الكرة في نص مساحة المحادثة
-        cx = box.left + box.width / 2;
-        cy = box.top + window.scrollY + box.height * .53;
-        R = Math.max(88, Math.min(box.height * .58, box.height * .42 + 36, 205, W * .34));
-      } else {
-        cx = W / 2;
-        cy = H * .43;
-        R = Math.min(W * .3, H * .25);
-      }
-      base = cy + R * 1.24;
-      if (still.matches) draw();
+  let dotsPromise = null;
+  function loadDots() {
+    if (!dotsPromise) {
+      dotsPromise = loadTopology().then(topology => {
+        if (topology) return landDots(topology, 1.8);
+        dotsPromise = null;
+        return [];
+      });
     }
+    return dotsPromise;
+  }
 
-    function ellipse(x, y, rx, width, colour, dash, offset) {
+  // بيتابع حالة عنصر (ساكت، سامعك، سمع اسمه، بيفكر، بيتكلم) ويحوّلها لألوان وحركة
+  function follow(element) {
+    const weights = { listening: 0, awake: 0, thinking: 0, speaking: 0 };
+    const SPIN = { idle: 6, listening: 10, awake: 40, thinking: 55, speaking: 16 };
+    const ORBIT = { idle: 1, listening: 1.3, awake: 3, thinking: 4.5, speaking: 1.6 };
+    let seen = '', light = '#2a9df4', bright = '#bfe9ff', time = 0, lon = 30, orbit = 0;
+    return dt => {
+      const state = element.dataset.state || 'idle';
+      if (state !== seen) {
+        seen = state;
+        const style = getComputedStyle(element);
+        light = style.getPropertyValue('--c').trim() || light;
+        bright = style.getPropertyValue('--deep').trim() || bright;
+      }
+      const k = dt ? 1 - Math.exp(-dt * 8) : 1; // انتقال ناعم
+      Object.keys(weights).forEach(key => { weights[key] += ((state === key ? 1 : 0) - weights[key]) * k; });
+      time += dt;
+      lon += dt * (SPIN[state] || 6);
+      orbit += dt * (ORBIT[state] || 1);
+      return { time, lon, orbit, light, bright, weights, hearing: element.classList.contains('hearing') };
+    };
+  }
+
+  // بيرسم الكرة ونصف قطرها R. أقصى حاجة بتوصلها: 1.52R تحت و1.5R على الجنبين
+  function drawHolo(c, o) {
+    const { cx, cy, R, time, light, bright, weights } = o;
+    const base = cy + R * 1.22;
+    const r = R * (1 + weights.awake * .05 * Math.abs(Math.sin(time * 7)));
+
+    function ellipse(y, rx, width, colour, dash, offset) {
       c.lineWidth = width;
       c.strokeStyle = colour;
       c.setLineDash(dash || []);
       c.lineDashOffset = offset || 0;
       c.beginPath();
-      c.ellipse(x, y, rx, rx * .2, 0, 0, TURN);
+      c.ellipse(cx, y, rx, rx * .2, 0, 0, TURN);
       c.stroke();
       c.setLineDash([]);
     }
 
-    // أرضية المعمل: خطوط رايحة للعمق
-    function floor() {
-      const top = base - R * .25;
-      const fade = c.createLinearGradient(0, top, 0, H);
-      fade.addColorStop(0, 'rgba(56, 189, 248, 0)');
-      fade.addColorStop(1, 'rgba(56, 189, 248, .2)');
-      c.strokeStyle = fade;
-      c.lineWidth = 1;
+    function circle(radius, width, colour, dash, offset) {
+      c.lineWidth = width;
+      c.strokeStyle = colour;
+      c.setLineDash(dash || []);
+      c.lineDashOffset = offset || 0;
       c.beginPath();
-      for (let i = -12; i <= 12; i++) { c.moveTo(cx + i * 34, top); c.lineTo(cx + i * 190, H); }
-      for (let y = top + 12, gap = 14; y < H; y += gap, gap *= 1.35) { c.moveTo(0, y); c.lineTo(W, y); }
+      c.arc(cx, cy, radius, 0, TURN);
       c.stroke();
+      c.setLineDash([]);
     }
 
-    // القاعدة اللي بتطلّع النور
-    function platform() {
+    function platform() { // القاعدة اللي بتطلّع النور
       const rx = R * 1.5;
       const beam = c.createLinearGradient(0, base, 0, cy);
-      beam.addColorStop(0, 'rgba(96, 205, 255, .42)');
-      beam.addColorStop(1, 'rgba(96, 205, 255, 0)');
+      beam.addColorStop(0, rgba(light, .45));
+      beam.addColorStop(1, rgba(light, 0));
       c.fillStyle = beam;
       c.beginPath();
       c.moveTo(cx - rx * .34, base);
@@ -226,45 +238,46 @@
       c.lineTo(cx + R * .92, cy + R * .3);
       c.lineTo(cx + rx * .34, base);
       c.fill();
-      c.lineWidth = 2;
       for (let i = 0; i < 16; i++) { // خيوط النور
         const at = frac(i * .618) * 2 - 1;
-        c.strokeStyle = `rgba(160, 230, 255, ${.05 + .09 * Math.abs(Math.sin(time * 1.7 + i))})`;
+        c.lineWidth = 2;
+        c.strokeStyle = rgba(bright, .05 + .1 * Math.abs(Math.sin(time * 1.7 + i)));
         c.beginPath();
         c.moveTo(cx + at * rx * .3, base);
         c.lineTo(cx + at * R * .85, cy + R * .55);
         c.stroke();
       }
-      ellipse(cx, base + R * .1, rx, 6, 'rgba(14, 90, 150, .85)');
+      ellipse(base + R * .08, rx, 5, rgba(light, .35));
       c.save();
       c.translate(cx, base);
       c.scale(1, .2);
       const glow = c.createRadialGradient(0, 0, 0, 0, 0, rx);
-      glow.addColorStop(0, 'rgba(235, 250, 255, .95)');
-      glow.addColorStop(.18, 'rgba(56, 189, 248, .75)');
-      glow.addColorStop(.6, 'rgba(14, 116, 190, .3)');
-      glow.addColorStop(1, 'rgba(14, 116, 190, .08)');
+      glow.addColorStop(0, 'rgba(240, 250, 255, .95)');
+      glow.addColorStop(.18, rgba(light, .75));
+      glow.addColorStop(.6, rgba(light, .25));
+      glow.addColorStop(1, rgba(light, .06));
       c.fillStyle = glow;
       c.beginPath();
       c.arc(0, 0, rx, 0, TURN);
       c.fill();
       c.restore();
-      ellipse(cx, base, rx, 2.5, 'rgba(125, 220, 255, .85)');
-      ellipse(cx, base, rx * .84, 6, 'rgba(56, 189, 248, .5)', [rx * .3, rx * .12], -time * 40);
-      ellipse(cx, base, rx * .6, 1.5, 'rgba(165, 235, 255, .8)', [6, 8], time * 30);
-      ellipse(cx, base, rx * .34, 4, 'rgba(200, 245, 255, .9)');
+      ellipse(base, rx, 2, rgba(bright, .8));
+      ellipse(base, rx * .84, 5, rgba(light, .6), [rx * .3, rx * .12], -time * 40);
+      ellipse(base, rx * .6, 1.5, rgba(bright, .8), [6, 8], time * 30);
+      ellipse(base, rx * .34, 4, rgba(bright, .9));
     }
 
     // حلقة مايلة حوالين الكرة: نصها ورا ونصها قدام
-    function orbit(front, radius, roll, speed) {
+    function ring(front, radius, roll, speed, alpha) {
       const at = a => {
         const x = Math.cos(a) * radius;
         const z = Math.sin(a) * radius;
         const y = -z * Math.sin(.3);
-        return { x: cx + R * (x * Math.cos(roll) - y * Math.sin(roll)), y: cy - R * (x * Math.sin(roll) + y * Math.cos(roll)), z };
+        return { x: cx + r * (x * Math.cos(roll) - y * Math.sin(roll)), y: cy - r * (x * Math.sin(roll) + y * Math.cos(roll)), z };
       };
+      c.globalAlpha = alpha;
       c.lineWidth = front ? 2 : 1;
-      c.strokeStyle = front ? 'rgba(150, 225, 255, .8)' : 'rgba(90, 180, 240, .3)';
+      c.strokeStyle = rgba(bright, front ? .8 : .28);
       c.beginPath();
       const from = front ? 0 : Math.PI;
       for (let i = 0; i <= 48; i++) {
@@ -272,72 +285,186 @@
         if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y);
       }
       c.stroke();
-      const moon = at(time * speed);
+      const moon = at(o.orbit * speed);
       if ((moon.z >= 0) === front) {
-        c.fillStyle = '#e8fbff';
+        c.fillStyle = '#ffffff';
         c.beginPath();
-        c.arc(moon.x, moon.y, 3.2, 0, TURN);
+        c.arc(moon.x, moon.y, Math.max(2, r / 32), 0, TURN);
         c.fill();
       }
+      c.globalAlpha = 1;
     }
+    const rings = front => {
+      ring(front, 1.3, .34, .5, 1);
+      ring(front, 1.44, -.22, -.35, 1);
+      if (weights.thinking > .02) ring(front, 1.22, 1.35, .9, weights.thinking);
+    };
 
     function globe() {
-      const spin = lon0 * Math.PI / 180, cs = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(.26), st = Math.sin(.26);
+      const spin = o.lon * Math.PI / 180, cs = Math.cos(spin), sn = Math.sin(spin), ct = Math.cos(.26), st = Math.sin(.26);
       const turn = v => {
         const x = v[0] * cs - v[2] * sn, z = v[2] * cs + v[0] * sn;
         return [x, v[1] * ct - z * st, v[1] * st + z * ct];
       };
-      const halo = c.createRadialGradient(cx, cy, R * .92, cx, cy, R * 1.24);
-      halo.addColorStop(0, 'rgba(56, 189, 248, .42)');
-      halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      const halo = c.createRadialGradient(cx, cy, r * .92, cx, cy, r * 1.24);
+      halo.addColorStop(0, rgba(light, .45));
+      halo.addColorStop(1, rgba(light, 0));
       c.fillStyle = halo;
       c.beginPath();
-      c.arc(cx, cy, R * 1.24, 0, TURN);
+      c.arc(cx, cy, r * 1.24, 0, TURN);
       c.fill();
-      const body = c.createRadialGradient(cx, cy, R * .2, cx, cy, R);
-      body.addColorStop(0, 'rgba(6, 40, 90, .45)');
-      body.addColorStop(.75, 'rgba(10, 80, 160, .45)');
-      body.addColorStop(1, 'rgba(56, 170, 245, .7)');
-      c.fillStyle = body;
       c.beginPath();
-      c.arc(cx, cy, R, 0, TURN);
+      c.arc(cx, cy, r, 0, TURN);
+      c.fillStyle = 'rgba(3, 14, 36, .6)';
+      c.fill();
+      const body = c.createRadialGradient(cx, cy, r * .2, cx, cy, r);
+      body.addColorStop(0, rgba(light, .14));
+      body.addColorStop(.72, rgba(light, .26));
+      body.addColorStop(1, rgba(light, .72));
+      c.fillStyle = body;
       c.fill();
 
       c.lineWidth = 1;
       [false, true].forEach(front => {
-        c.strokeStyle = front ? 'rgba(125, 211, 252, .3)' : 'rgba(125, 211, 252, .09)';
+        c.strokeStyle = rgba(bright, front ? .28 : .09);
         c.beginPath();
         grid.forEach(line => {
           let pen = false;
           line.forEach(v => {
             const q = turn(v);
             if ((q[2] > 0) !== front) { pen = false; return; }
-            if (pen) c.lineTo(cx + q[0] * R, cy - q[1] * R); else c.moveTo(cx + q[0] * R, cy - q[1] * R);
+            if (pen) c.lineTo(cx + q[0] * r, cy - q[1] * r); else c.moveTo(cx + q[0] * r, cy - q[1] * r);
             pen = true;
           });
         });
         c.stroke();
       });
 
-      const size = Math.max(1.2, R / 92);
-      dots.forEach((v, i) => {
+      const size = Math.max(1.15, r / 88);
+      o.dots.forEach((v, i) => {
         const q = turn(v);
-        const light = i % 19 === 0; // أنوار المدن
-        c.globalAlpha = q[2] > 0 ? .35 + .65 * q[2] : .14;
-        c.fillStyle = q[2] > 0 && light ? '#ffffff' : '#7dd8ff';
-        const s = q[2] > 0 ? (light ? size * 1.5 : size) : size * .8;
-        c.fillRect(cx + q[0] * R - s / 2, cy - q[1] * R - s / 2, s, s);
+        const city = i % 19 === 0; // أنوار المدن
+        c.globalAlpha = q[2] > 0 ? .4 + .6 * q[2] : .14;
+        c.fillStyle = q[2] > 0 && city ? '#ffffff' : bright;
+        const s = q[2] > 0 ? (city ? size * 1.5 : size) : size * .8;
+        c.fillRect(cx + q[0] * r - s / 2, cy - q[1] * r - s / 2, s, s);
       });
       c.globalAlpha = 1;
+      circle(r, 8, rgba(light, .32)); // حرف منوّر
+      circle(r, 2, rgba(bright, .95));
+    }
 
-      // حرف منوّر: خطين فوق بعض أخف على المعالج من الظل
-      [[9, 'rgba(56, 189, 248, .28)'], [2, 'rgba(165, 232, 255, .95)']].forEach(([width, colour]) => {
-        c.lineWidth = width;
-        c.strokeStyle = colour;
+    // الشكل اللي حوالين الكرة بيتغير مع كل حالة
+    function effects() {
+      if (weights.listening > .02) { // موجات داخلة، وبتقوى وإنت بتتكلم
+        for (let i = 0; i < 3; i++) {
+          const p = frac(time * (o.hearing ? .9 : .45) + i / 3);
+          circle(r * (1.05 + p * .38), o.hearing ? 4.5 : 2.5, rgba(light, weights.listening * (1 - p) * (o.hearing ? 1 : .8)));
+        }
+      }
+      if (weights.awake > .02) { // نجمة نور
+        c.lineCap = 'round';
+        for (let i = 0; i < 40; i++) {
+          const a = i / 40 * TURN + time * .6;
+          const to = r * (1.07 + (i % 2 ? .14 : .33) * (.85 + .15 * Math.sin(time * 9 + i)));
+          c.lineWidth = i % 2 ? 2 : 3.5;
+          c.strokeStyle = rgba(i % 2 ? light : bright, weights.awake);
+          c.beginPath();
+          c.moveTo(cx + Math.cos(a) * r * 1.07, cy + Math.sin(a) * r * 1.07);
+          c.lineTo(cx + Math.cos(a) * to, cy + Math.sin(a) * to);
+          c.stroke();
+        }
+        c.lineCap = 'butt';
+      }
+      if (weights.thinking > .02) { // دواير متقطعة بتلف عكس بعض
+        circle(r * 1.09, 4, rgba(light, weights.thinking), [r * .5, r * .22], -time * 130);
+        circle(r * 1.18, 2, rgba(bright, weights.thinking), [r * .16, r * .14], time * 100);
+      }
+      if (weights.speaking > .02) { // موجة صوت حوالين الكرة
+        const loud = .7 + .3 * Math.sin(time * 6.5) * Math.sin(time * 2.3);
         c.beginPath();
-        c.arc(cx, cy, R, 0, TURN);
+        for (let i = 0; i <= 160; i++) {
+          const a = i / 160 * TURN;
+          const d = r * (1.19 + loud * (.1 * Math.sin(8 * a + time * 7) + .05 * Math.sin(3 * a - time * 4)));
+          if (i) c.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); else c.moveTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+        }
+        c.lineWidth = 9;
+        c.strokeStyle = rgba(light, weights.speaking * .35);
         c.stroke();
-      });
+        c.lineWidth = 2.5;
+        c.strokeStyle = rgba(bright, weights.speaking);
+        c.stroke();
+      }
+    }
+
+    platform();
+    rings(false);
+    globe();
+    rings(true);
+    effects();
+  }
+
+  // الكرة اللي في الصفحة: هي نفسها زرار الاستماع
+  function ball(button, canvas) {
+    const c = canvas.getContext && canvas.getContext('2d');
+    if (!c) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const read = follow(button);
+    let W = 0, H = 0, dots = [], last = 0;
+
+    function draw(dt) {
+      if (!W || !H) return;
+      c.clearRect(0, 0, W, H);
+      drawHolo(c, Object.assign({ cx: W / 2, cy: H * .48, R: Math.min(H * .31, W / 3.1), dots }, read(dt)));
+    }
+    function size() {
+      W = canvas.clientWidth;
+      H = canvas.clientHeight;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * ratio);
+      canvas.height = Math.round(H * ratio);
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      draw(0);
+    }
+    function loop(now) {
+      requestAnimationFrame(loop);
+      if (still.matches || (last && now - last < 30)) return;
+      const dt = last ? Math.min((now - last) / 1000, .1) : 0;
+      last = now;
+      if (!document.body.classList.contains('desk-open')) draw(dt);
+    }
+    // لو الحركة متقفلة في الجهاز بنرسم مرة كل ما الحالة تتغير
+    new MutationObserver(() => { if (still.matches) draw(0); }).observe(button, { attributes: true, attributeFilter: ['data-state', 'class'] });
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas); else window.addEventListener('resize', size);
+    size();
+    loadDots().then(found => { dots = found; draw(0); });
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------- الخلفية: أرضية المعمل ونقط النور، وعلى المكتب الكرة في النص ---------- */
+  function scene(canvas) {
+    const c = canvas.getContext && canvas.getContext('2d');
+    if (!c) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sparks = Array.from({ length: 44 }, (v, i) => ({ u: frac(i * .618), v: frac(i * .381 + .1), size: 1 + frac(i * .73) * 1.8, speed: .012 + frac(i * .29) * .03 }));
+    const deskElement = document.getElementById('desk');
+    const read = follow(deskElement);
+    let W = 0, H = 0, dots = [], last = 0, time = 0;
+
+    const desk = () => document.body.classList.contains('desk-open');
+
+    // أرضية المعمل: خطوط رايحة للعمق
+    function floor() {
+      const top = H * .66;
+      const fade = c.createLinearGradient(0, top, 0, H);
+      fade.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      fade.addColorStop(1, 'rgba(56, 189, 248, .22)');
+      c.strokeStyle = fade;
+      c.lineWidth = 1;
+      c.beginPath();
+      for (let i = -12; i <= 12; i++) { c.moveTo(W / 2 + i * 34, top); c.lineTo(W / 2 + i * 190, H); }
+      for (let y = top + 12, gap = 14; y < H; y += gap, gap *= 1.35) { c.moveTo(0, y); c.lineTo(W, y); }
+      c.stroke();
     }
 
     function particles() {
@@ -350,16 +477,21 @@
       c.globalAlpha = 1;
     }
 
-    function draw() {
+    function draw(dt) {
+      time += dt;
       c.clearRect(0, 0, W, H);
       floor();
-      platform();
-      orbit(false, 1.3, .34, .5);
-      orbit(false, 1.46, -.22, -.35);
-      globe();
-      orbit(true, 1.3, .34, .5);
-      orbit(true, 1.46, -.22, -.35);
+      if (desk()) drawHolo(c, Object.assign({ cx: W / 2, cy: H * .43, R: Math.min(W * .3, H * .25), dots }, read(dt)));
       particles();
+    }
+    function layout() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(W * ratio);
+      canvas.height = Math.round(H * ratio);
+      c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      draw(0);
     }
 
     // حوالين ٣٠ صورة في الثانية كفاية، وبتقف لما الكاميرا مغطية الخلفية أو إنت حاطط صورتك
@@ -368,23 +500,16 @@
       if (still.matches || (last && now - last < 30)) return;
       const dt = last ? Math.min((now - last) / 1000, .1) : 0;
       last = now;
-      const covered = document.body.classList.contains('custom-wall') || (desk() && document.getElementById('desk').classList.contains('live'));
-      if (covered) return;
-      time += dt;
-      lon0 += dt * 5;
-      draw();
+      if (document.body.classList.contains('custom-wall') || (desk() && deskElement.classList.contains('live'))) return;
+      draw(dt);
     }
 
     window.addEventListener('resize', layout);
-    if (window.ResizeObserver) new ResizeObserver(layout).observe(document.getElementById('log'));
     new MutationObserver(layout).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(() => { if (still.matches && desk()) draw(0); }).observe(deskElement, { attributes: true, attributeFilter: ['data-state'] });
     if (still.addEventListener) still.addEventListener('change', layout);
     layout();
-    loadTopology().then(topology => {
-      if (!topology) return;
-      dots = landDots(topology, 1.8);
-      draw();
-    });
+    loadDots().then(found => { dots = found; draw(0); });
     requestAnimationFrame(loop);
   }
 
@@ -1018,7 +1143,7 @@
     };
   }
 
-  const Holo = { create, scene, mapPoint, pinchRatio, isPinching, decodeArcs, landRings, project, deskCommand };
+  const Holo = { create, scene, ball, mapPoint, pinchRatio, isPinching, decodeArcs, landRings, project, deskCommand };
   if (typeof module !== 'undefined' && module.exports) module.exports = Holo;
   else root.Holo = Holo;
 })(typeof self !== 'undefined' ? self : this);

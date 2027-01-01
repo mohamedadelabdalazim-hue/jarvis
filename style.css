@@ -34,29 +34,26 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .greeting, #listenLabel, #status, .msg.system, #log:empty::before { text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 0 16px var(--bg); }
 
 /* الدايرة: لونها وحركتها حسب الحالة */
+#desk { --c: #2a9df4; --deep: #bfe9ff; }
 .orb { --c: #2a9df4; --deep: #bfe9ff; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 auto; padding: 6px 16px; background: none; border: 0; border-radius: 28px; }
-.orb[data-state="listening"] { --c: #00c853; --deep: #b4ffd2; }
-.orb[data-state="awake"] { --c: #ffb300; --deep: #ffe7a3; }
-.orb[data-state="thinking"] { --c: #8b5cf6; --deep: #ddd0ff; }
-.orb[data-state="speaking"] { --c: #ff2d87; --deep: #ffc6df; }
-.orb-face { position: relative; display: block; width: 164px; height: 164px; margin: 8px 0; }
-#orbCanvas { position: absolute; inset: -22px; width: 208px; height: 208px; pointer-events: none; }
+.orb[data-state="listening"], #desk[data-state="listening"] { --c: #00c853; --deep: #b4ffd2; }
+.orb[data-state="awake"], #desk[data-state="awake"] { --c: #ffb300; --deep: #ffe7a3; }
+.orb[data-state="thinking"], #desk[data-state="thinking"] { --c: #8b5cf6; --deep: #ddd0ff; }
+.orb[data-state="speaking"], #desk[data-state="speaking"] { --c: #ff2d87; --deep: #ffc6df; }
+/* الكرة الهولوجرام: كبيرة في الأول، وبتصغر لما تبدأ تتكلم معاه */
+.orb-face { display: block; width: min(460px, calc(100vw - 64px)); height: var(--stage); }
+#orbCanvas { display: block; width: 100%; height: 100%; }
 #listenLabel { font-weight: 700; }
-/* النور اللي حوالين الكرة */
-.orb-face::before { content: ""; position: absolute; inset: -20px; border-radius: 50%; background: radial-gradient(closest-side, var(--c) 45%, transparent 100%); opacity: 0; transition: opacity .25s; }
-.orb:not([data-state="idle"]) .orb-face::before { opacity: .65; }
-.orb[data-state="listening"] .orb-face::before { animation: glow 2.2s ease-in-out infinite; }
-.orb[data-state="speaking"] .orb-face::before { opacity: .9; animation: glow .7s ease-in-out infinite; }
-.orb[data-state="awake"] .orb-face::before { opacity: 1; animation: glow .55s ease-in-out infinite; }
-.orb.hearing:is([data-state="listening"], [data-state="awake"]) .orb-face::before { opacity: 1; animation-duration: .4s; }
-@keyframes glow { 50% { transform: scale(1.14); opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .orb *, .orb-face::before, button, .win { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .orb *, button, .win { animation: none !important; transition: none !important; } }
 
 #status { margin: 2px 0 10px; text-align: center; color: var(--muted); }
 .quick { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
 .quick button { border-radius: 999px; font-size: .9rem; padding: 6px 12px; }
 .quick [hidden] { display: none; }
-#log { height: clamp(180px, calc(100vh - 576px), 520px); overflow-y: auto; margin: 6px 0 10px; padding: 4px; display: flex; flex-direction: column; gap: 10px; }
+:root { --stage: clamp(230px, 42vh, 440px); }
+body:has(#log .msg.user) { --stage: clamp(170px, 28vh, 300px); }
+body:has(#log .msg.user) #log { min-height: 170px; }
+#log { height: clamp(86px, calc(100vh - var(--stage) - 372px), 520px); overflow-y: auto; margin: 6px 0 10px; padding: 4px; display: flex; flex-direction: column; gap: 10px; }
 #log:empty::before { content: "جرّب: «عندي إيه النهارده؟» أو «فيه إيميلات جديدة؟»"; margin: auto; padding: 0 16px; text-align: center; color: var(--muted); }
 .msg { flex-shrink: 0; padding: 9px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 88%; }
 .msg.user { color: #fff; background: linear-gradient(135deg, #0369a1, #1e40af); align-self: flex-start; border-start-start-radius: 4px; }
@@ -185,8 +182,6 @@ canvas.globe { display: block; width: min(300px, 36vh); max-width: 100%; margin:
 
 /* ---------- الخلفية الهولوجرام ---------- */
 #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
-/* وإنت بتتكلم معاه بتهدى شوية علشان الكلام يبان */
-body:not(.desk-open):has(#log .msg.user) #scene { opacity: .6; }
 body.custom-wall::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgba(3, 10, 22, .5), rgba(3, 10, 22, .68)), var(--wall) center / cover no-repeat; }
 body.custom-wall #scene, body.custom-wall .hud { display: none; }
 
