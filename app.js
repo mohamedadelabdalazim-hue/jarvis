@@ -397,6 +397,56 @@
     }
   }
 
+  /* ---------- لوحات الحالة اللي على الجنبين (حالة حقيقية مش ديكور) ---------- */
+  let hudShown = '';
+  function renderHud() {
+    const granted = key => !!(settings.on[key === 'gmail' ? 'gmail' : 'calendar'] && validToken() && (token.scopes || []).some(s => s.includes(key)));
+    const rows = [
+      ['الذكاء الاصطناعي', settings.providers.some(Core.usable), 'متصل', 'محتاج مفتاح'],
+      ['جيميل', granted('gmail'), 'متصل', 'مش مربوط'],
+      ['التقويم', granted('calendar'), 'متصل', 'مش مربوط'],
+      ['السمع', listening, 'شغال', 'متوقف'],
+      ['الإنترنت', navigator.onLine, 'متصل', 'مقطوع']
+    ];
+    const signature = rows.map(r => Number(r[1])).join('');
+    if (signature !== hudShown) {
+      hudShown = signature;
+      $('hudList').replaceChildren(...rows.map(([name, ok, yes, no]) => {
+        const li = document.createElement('li');
+        li.className = ok ? 'ok' : '';
+        const a = document.createElement('span'), b = document.createElement('span');
+        a.textContent = name;
+        b.textContent = ok ? yes : no;
+        li.append(a, b);
+        return li;
+      }));
+      $('hudSub').textContent = rows.every(r => r[1]) ? 'كل الأنظمة شغالة.' : 'النظام شغال...';
+    }
+    const now = new Date();
+    $('hudGreeting').textContent = $('greeting').textContent;
+    $('hudTime').textContent = now.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+    $('hudDate').textContent = now.toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  /* ---------- خلفية من صورك (بتتحفظ على جهازك بس) ---------- */
+  function paintWall() {
+    const wall = store.get('wallpaper');
+    const ok = typeof wall === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(wall);
+    document.body.classList.toggle('custom-wall', ok);
+    if (ok) document.body.style.setProperty('--wall', 'url("' + wall + '")');
+    else document.body.style.removeProperty('--wall');
+    $('wallReset').hidden = !ok;
+  }
+  async function setWall(file) {
+    if (!file) return;
+    try {
+      store.set('wallpaper', (await prepareImage(file)).url);
+      paintWall();
+    } catch (e) {
+      note(e.message);
+    }
+  }
+
   /* ---------- قايمة + (الحسابات ورفع الصور) ---------- */
   function showMenu(open) {
     $('menu').hidden = !open;
@@ -938,6 +988,9 @@
   });
   document.addEventListener('visibilitychange', syncClap);
   $('askAllBtn').addEventListener('click', askAll);
+  $('wallBtn').addEventListener('click', () => { showMenu(false); $('wallInput').click(); });
+  $('wallInput').addEventListener('change', () => { setWall($('wallInput').files[0]); $('wallInput').value = ''; });
+  $('wallReset').addEventListener('click', () => { store.del('wallpaper'); paintWall(); showMenu(false); });
   $('stopBtn').addEventListener('click', stopSpeaking);
   $('googleBtn').addEventListener('click', connectGoogle);
   $('openSettings').addEventListener('click', openSettings);
@@ -947,7 +1000,7 @@
   $('testEn').addEventListener('click', () => speak('At your service, sir. All systems are online.', voiceFields()));
   $('wipeBtn').addEventListener('click', () => {
     if (!window.confirm('هيتمسح كل المفاتيح والإعدادات من المتصفح ده. متأكد؟')) return;
-    ['settings', 'token', 'yt_snapshot', 'desk'].forEach(store.del);
+    ['settings', 'token', 'yt_snapshot', 'desk', 'wallpaper'].forEach(store.del);
     $('settings').removeEventListener('close', applySettings);
     location.reload();
   });
@@ -959,11 +1012,15 @@
 
   greet();
   createOrbShape($('listenBtn'), $('orbCanvas'));
+  paintWall();
+  Holo.scene($('scene'));
   if (settings.boot) Wake.boot(settings.userName);
   paintClap();
   syncClap();
   renderServices();
   renderGoogle();
+  renderHud();
+  setInterval(renderHud, 1000);
   if (settings.clientId) loadGis().catch(() => {});
   if (!settings.providers.some(Core.usable)) note('أهلاً! ابدأ من «الإعدادات»: حط مفتاح جروك أو جيميني المجاني ودوس «اختبار».');
 })();
